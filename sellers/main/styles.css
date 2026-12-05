@@ -5675,3 +5675,26 @@ body.stock-edit-open { overflow: hidden; }
 @media (prefers-reduced-motion: reduce) {
     .stock-edit-modal, .stock-edit-dialog, .stock-edit-btn { transition: none !important; }
 }
+
+
+/* ── Endereço público / nome de usuário da loja ── */
+.store-slug-description{margin:-4px 0 18px;line-height:1.55}
+.store-slug-editor{display:flex;align-items:flex-end;gap:14px;flex-wrap:wrap}
+.store-slug-group{flex:1 1 280px;min-width:0}
+.store-slug-input-wrap{display:flex;align-items:center;min-height:42px;border:1px solid var(--border-strong);border-radius:var(--r-md);background:var(--field);overflow:hidden;transition:border-color .2s,box-shadow .2s}
+.store-slug-input-wrap:focus-within{border-color:var(--blue);box-shadow:0 0 0 3px var(--blue-dim)}
+.store-slug-at{padding:0 0 0 13px;color:var(--muted);font-size:15px;font-weight:700}
+.store-slug-input-wrap .inp{height:40px;min-width:0;border:0!important;box-shadow:none!important;background:transparent!important;padding-left:7px}
+.store-slug-url{display:flex;align-items:center;gap:7px;margin-top:8px;color:var(--muted);font-size:11px;overflow-wrap:anywhere}
+.store-slug-url i{font-size:10px}
+.store-slug-url strong{color:var(--text);font-weight:600}
+.store-slug-feedback,.store-slug-cooldown{margin:7px 0 0;font-size:11.5px;line-height:1.45;color:var(--muted)}
+.store-slug-feedback.is-loading{color:var(--muted)}
+.store-slug-feedback.is-success{color:var(--green)}
+.store-slug-feedback.is-error{color:var(--red)}
+.store-slug-feedback.is-warning,.store-slug-cooldown.is-warning{color:var(--orange)}
+.store-slug-save{min-height:42px;white-space:nowrap;padding:0 16px}
+.store-slug-save:disabled{opacity:.52;cursor:not-allowed;filter:saturate(.6)}
+.store-slug-rules{display:flex;align-items:flex-start;gap:9px;margin-top:17px;padding:11px 12px;border:1px solid var(--border);border-radius:var(--r-md);background:var(--blue-dim);color:var(--muted);font-size:11px;line-height:1.5}
+.store-slug-rules i{margin-top:1px;color:var(--blue);font-size:12px}
+@media(max-width:600px){.store-slug-editor{align-items:stretch}.store-slug-group{flex-basis:100%}.store-slug-save{width:100%;justify-content:center}}
