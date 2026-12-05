@@ -372,7 +372,7 @@ let slugManuallyEdited = false;
 let slugTimer = null, slugSeq = 0;
 window.__slugState = 'idle';                    // idle | checking | ok | taken | invalid | unknown
 /* Rotas/termos da plataforma que nunca podem virar loja. A disponibilidade real vem do banco (rpc slug_available). */
-const RESERVED_SLUGS = ['loja','admin','ecomme','shop','store','techprime','minha-loja','app','suporte',
+const RESERVED_SLUGS = ['loja','admin','shop','store','techprime','minha-loja','app','suporte',
   'api','login','register','sellers','seller','main','dashboard','products','categories','offers','terms','settings','support','affiliates','affiliate'];
 
 const finalSlug = () => $('fldSlug').value.trim().replace(/^-+|-+$/g, '');
