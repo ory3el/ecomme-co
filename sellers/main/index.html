@@ -725,6 +725,24 @@
                     </div>
                   </div>
                 </div>
+                <div class="card card-pad mb16 store-slug-card">
+                  <div class="card-title mb8">Endereço público da loja</div>
+                  <p class="muted fs12 store-slug-description">Altere o nome de usuário que aparece no endereço da sua loja. Use de 3 a 40 caracteres, com letras minúsculas, números e hífens.</p>
+                  <div class="store-slug-editor">
+                    <div class="fgrp store-slug-group">
+                      <label for="cfgStoreSlug">Nome de usuário</label>
+                      <div class="store-slug-input-wrap">
+                        <span class="store-slug-at" aria-hidden="true">@</span>
+                        <input class="inp" id="cfgStoreSlug" type="text" maxlength="40" autocomplete="off" autocapitalize="none" spellcheck="false" aria-describedby="cfgStoreSlugFeedback cfgStoreSlugCooldown" oninput="onStoreSlugInput(this.value)">
+                      </div>
+                      <div class="store-slug-url"><i class="fa-solid fa-link"></i><span>ecomme.com/store/@<strong id="cfgStoreSlugPreview">sua-loja</strong></span></div>
+                      <p class="store-slug-feedback" id="cfgStoreSlugFeedback" role="status" aria-live="polite">Verificando endereço atual...</p>
+                      <p class="store-slug-cooldown" id="cfgStoreSlugCooldown"></p>
+                    </div>
+                    <button type="button" class="btn btn-p store-slug-save" id="btn-save-store-slug" onclick="saveStoreSlug()" disabled><i class="fa-solid fa-check"></i> Alterar nome de usuário</button>
+                  </div>
+                  <div class="store-slug-rules"><i class="fa-solid fa-shield-halved"></i><span>Depois da alteração, o nome anterior fica reservado por 14 dias e você só poderá alterar novamente após esse mesmo período.</span></div>
+                </div>
               </div>
 
               <div class="cfg-panel" id="cfg-fiscal">
