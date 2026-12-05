@@ -1551,3 +1551,33 @@ html.home-header-at-top .home-page header {
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
 }
+html.home-header-at-top .home-page .nav-main a,
+html.home-header-at-top .home-page .icon-btn{
+  background: transparent; color: var(--white);
+  border: none;
+}
+html.home-header-at-top .home-page .nav-main a.active{
+  border: 1px solid
+}
+html.home-header-at-top .home-page .icon-btn {
+  box-shadow: 0 0 20px var(--surface0)
+}
+html.home-header-at-top .home-page .header-inner .logo{
+  filter: brightness(0) invert(1);
+}
+html.home-header-at-top .home-page .search-bar{
+  background: transparent; box-shadow: 0 0 20px var(--surface0)
+}
+html.home-header-at-top .home-page .search-bar input{
+  color: var(--white)
+}
+html.home-header-at-top .home-page .search-bar button{
+  background: transparent; border: 1px solid var(--surface0);
+  color: var(--white)
+}
+html.home-header-at-top .home-page .search-bar input::placeholder{
+  color: var(--white)
+}
+html.home-header-at-top .home-page .search-bar svg{
+  stroke: var(--white)
+}
