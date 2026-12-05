@@ -426,7 +426,7 @@ function checkSlugAvailability(){
 
   slugTimer = setTimeout(async () => {
     try {
-      const { data, error } = await supabaseClient.rpc('slug_available', { p_slug: val });
+      const { data, error } = await supabaseClient.rpc('ecomme_slug_is_available', { p_slug: val });
       if (seq !== slugSeq) return;
       if (error) throw error;
       if (data === true) {
