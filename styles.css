@@ -1542,3 +1542,12 @@ html[data-theme="dark"] .home-page .hero-shortcut-arrow { color: #9aaac0; }
   .home-page .hero-art-spark { animation: none !important; }
   .home-page .hero-slide, .home-page .hero-shortcut, .home-page .hero-cta, .home-page .hero-arrow { transition: none !important; }
 }
+
+.home-page header { transition: background .28s ease, border-color .28s ease, box-shadow .28s ease, -webkit-backdrop-filter .28s ease, backdrop-filter .28s ease; }
+html.home-header-at-top .home-page header {
+  background: transparent;
+  border-bottom-color: transparent;
+  box-shadow: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
