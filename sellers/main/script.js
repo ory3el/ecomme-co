@@ -401,6 +401,8 @@ function initNavigation() {
   // Só campos do formulário de produto e das configurações contam como "alterações" (busca/filtros não).
   [['#page-config', 'config'], ['#page-novo-produto', 'product']].forEach(([sel, source]) => {
     document.querySelectorAll(`${sel} .inp, ${sel} .ta, ${sel} .sel, ${sel} input[type="checkbox"]`).forEach(el => {
+      // O @ tem salvamento próprio e confirmação transacional; não entra no botão geral de configurações.
+      if (el.id === 'cfgStoreSlug') return;
       const mark = () => { if (appReady) { hasUnsavedChanges = true; dirtySource = source; } };
       el.addEventListener('input', mark);
       el.addEventListener('change', mark);
@@ -2754,6 +2756,13 @@ function openFav() { closeAcc(); buttonLink('/'); }
 const STORE_COLUMNS = 'id, status, slug_url, nome_loja, slogan, descricao, email, telefone, nome_razao, nome_fantasia, inscricao_estadual, documento, regime_tributario, complemento, endereco, numero, cidade, estado, cep, tipo_pessoa, prazo_envio, formas_envio, frete_gratis_ativo, frete_valor_minimo, politica_devolucao, cor_destaque';
 const STORE_ASSETS_BUCKET = 'store-assets';
 let STORE_IMAGES = { logo: null, capa: null };
+let storeSlugCheckTimer = null;
+let storeSlugCheckSequence = 0;
+let storeSlugCheckData = null;
+let storeSlugDirty = false;
+let storeSlugSaving = false;
+const STORE_RESERVED_SLUGS = ['loja','admin','ecomme','shop','store','techprime','minha-loja','app','suporte','api','login','register','sellers','seller','main','dashboard','products','categories','offers','terms','settings','support','affiliates','affiliate'];
+const STORE_SLUG_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
 const setVal = (id, v) => { const el = $(id); if (el) el.value = v ?? ''; };
 const cleanText = (s, max) => String(s ?? '').replace(/[\u0000-\u001F\u007F]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max || 500);
@@ -2771,6 +2780,184 @@ function formatPhone(d) {
   return String(d ?? '');
 }
 const isPJ = () => (myStoreData && myStoreData.tipo_pessoa === 'pj') || (!myStoreData?.tipo_pessoa && onlyDigits($('store-cnpj-cpf')?.value).length === 14);
+
+function normalizeStoreSlug(value) {
+  return String(value ?? '').replace(/^@+/, '').toLowerCase().normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9\s-]/g, '')
+    .trim().replace(/\s+/g, '-').replace(/-+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40);
+}
+function isValidStoreSlug(value) {
+  return value.length >= 3 && value.length <= 40 && STORE_SLUG_RE.test(value);
+}
+function formatStoreSlugDate(value) {
+  if (!value) return '';
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return '';
+  return date.toLocaleString('pt-BR', { dateStyle: 'long', timeStyle: 'short' });
+}
+function setStoreSlugFeedback(message, kind) {
+  const el = $('cfgStoreSlugFeedback');
+  if (!el) return;
+  el.textContent = message || '';
+  el.className = 'store-slug-feedback' + (kind ? ' is-' + kind : '');
+}
+function updateStoreSlugSaveButton() {
+  const btn = $('btn-save-store-slug');
+  const input = $('cfgStoreSlug');
+  if (!btn || !input) return;
+  const current = String(myStoreData?.slug_url || '').toLowerCase();
+  const desired = input.value.trim().toLowerCase();
+  const canSave = !storeSlugSaving && !input.disabled && desired !== current &&
+    isValidStoreSlug(desired) && !!storeSlugCheckData?.available && !!storeSlugCheckData?.can_change;
+  btn.disabled = !canSave;
+  btn.innerHTML = storeSlugSaving
+    ? '<i class="fa-solid fa-spinner fa-spin"></i> Alterando...'
+    : '<i class="fa-solid fa-check"></i> Alterar nome de usuário';
+}
+function renderStoreSlugCooldown(data) {
+  const el = $('cfgStoreSlugCooldown');
+  if (!el) return;
+  if (data && data.can_change === false && data.cooldown_until) {
+    el.textContent = 'Você poderá alterar novamente em ' + formatStoreSlugDate(data.cooldown_until) + '.';
+    el.classList.add('is-warning');
+  } else {
+    el.textContent = 'Após salvar, uma nova alteração ficará bloqueada por 14 dias.';
+    el.classList.remove('is-warning');
+  }
+}
+function onStoreSlugInput(value) {
+  const input = $('cfgStoreSlug');
+  if (!input) return;
+  const normalized = normalizeStoreSlug(value);
+  if (input.value !== normalized) input.value = normalized;
+  storeSlugDirty = normalized !== String(myStoreData?.slug_url || '').toLowerCase();
+  storeSlugCheckData = null;
+  const preview = $('cfgStoreSlugPreview');
+  if (preview) preview.textContent = normalized || 'sua-loja';
+  updateStoreSlugSaveButton();
+  clearTimeout(storeSlugCheckTimer);
+  const seq = ++storeSlugCheckSequence;
+  if (!normalized) {
+    setStoreSlugFeedback('Digite um nome de usuário para verificar.', 'neutral');
+    renderStoreSlugCooldown(null);
+    return;
+  }
+  if (!isValidStoreSlug(normalized)) {
+    setStoreSlugFeedback(normalized.length < 3 ? 'Use pelo menos 3 caracteres.' : 'Use apenas letras minúsculas, números e hífens, sem hífens no início ou no fim.', 'error');
+    updateStoreSlugSaveButton();
+    return;
+  }
+  if (STORE_RESERVED_SLUGS.includes(normalized)) {
+    setStoreSlugFeedback('Esse nome é reservado pela Ecomme. Escolha outro.', 'error');
+    updateStoreSlugSaveButton();
+    return;
+  }
+  setStoreSlugFeedback('Verificando disponibilidade...', 'loading');
+  storeSlugCheckTimer = setTimeout(() => checkStoreSlugAvailability(normalized, seq), 400);
+}
+async function checkStoreSlugAvailability(value, sequence) {
+  const input = $('cfgStoreSlug');
+  const slug = value || String(input?.value || '').trim().toLowerCase();
+  const seq = sequence || ++storeSlugCheckSequence;
+  if (!slug || !isValidStoreSlug(slug) || STORE_RESERVED_SLUGS.includes(slug)) return;
+  try {
+    const { data, error } = await supabaseClient.rpc('seller_check_my_store_slug', { p_slug: slug });
+    if (error) throw error;
+    if (seq !== storeSlugCheckSequence) return;
+    const result = Array.isArray(data) ? data[0] : data;
+    storeSlugCheckData = result || null;
+    renderStoreSlugCooldown(result);
+    if (!result || result.valid === false) {
+      setStoreSlugFeedback('Esse formato de nome de usuário não é permitido.', 'error');
+    } else if (slug === String(result.current_slug || '').toLowerCase()) {
+      setStoreSlugFeedback('Este é o endereço atual da sua loja.', 'neutral');
+    } else if (result.available) {
+      setStoreSlugFeedback('@' + slug + ' está disponível!', 'success');
+    } else {
+      setStoreSlugFeedback('Esse nome já está em uso ou reservado temporariamente.', 'error');
+    }
+    if (result && result.can_change === false && slug !== String(result.current_slug || '').toLowerCase()) {
+      setStoreSlugFeedback(result.available ? 'Nome disponível, mas a alteração está temporariamente bloqueada.' : 'Nome indisponível e a alteração está temporariamente bloqueada.', 'warning');
+    }
+  } catch (err) {
+    if (seq !== storeSlugCheckSequence) return;
+    console.error('Erro ao verificar nome de usuário da loja:', err);
+    storeSlugCheckData = null;
+    setStoreSlugFeedback('Não foi possível verificar agora. Tente novamente.', 'error');
+  }
+  updateStoreSlugSaveButton();
+}
+async function loadStoreSlugEditor(slug) {
+  const input = $('cfgStoreSlug');
+  if (!input) return;
+  storeSlugDirty = false;
+  input.value = String(slug || myStoreData?.slug_url || '').toLowerCase();
+  const preview = $('cfgStoreSlugPreview');
+  if (preview) preview.textContent = input.value || 'sua-loja';
+  storeSlugCheckData = null;
+  await checkStoreSlugAvailability(input.value);
+}
+async function saveStoreSlug() {
+  const input = $('cfgStoreSlug');
+  const btn = $('btn-save-store-slug');
+  if (!input || storeSlugSaving || !myStoreId || !userId) return;
+  if (!storeCan('config')) return denyAction('config');
+  const slug = input.value.trim().toLowerCase();
+  if (!isValidStoreSlug(slug) || STORE_RESERVED_SLUGS.includes(slug)) {
+    setStoreSlugFeedback('Informe um nome válido, com 3 a 40 caracteres.', 'error');
+    return;
+  }
+  if (slug === String(myStoreData?.slug_url || '').toLowerCase()) {
+    setStoreSlugFeedback('Este já é o endereço atual da sua loja.', 'neutral');
+    return;
+  }
+  if (storeSlugCheckTimer) clearTimeout(storeSlugCheckTimer);
+  await checkStoreSlugAvailability(slug);
+  if (!storeSlugCheckData?.available) {
+    toast('Esse nome de usuário não está disponível.', 'err');
+    return;
+  }
+  if (!storeSlugCheckData?.can_change) {
+    toast('Você só poderá alterar o nome de usuário após completar o prazo de 14 dias.', 'err');
+    return;
+  }
+  storeSlugSaving = true;
+  const inputWasReadOnly = input.readOnly;
+  input.readOnly = true;
+  updateStoreSlugSaveButton();
+  if (btn) btn.disabled = true;
+  try {
+    const { data, error } = await supabaseClient.rpc('seller_change_my_store_slug', { p_new_slug: slug });
+    if (error) throw error;
+    const result = Array.isArray(data) ? data[0] : data;
+    if (!result || result.success !== true) throw new Error('O banco não confirmou a alteração do endereço.');
+    myStoreData = { ...myStoreData, slug_url: result.new_slug || slug, slug_last_changed_at: result.slug_changed_at || null };
+    storeSlugDirty = false;
+    renderStoreState(myStoreData.status, myStoreData.slug_url, myStoreData);
+    await loadStoreSlugEditor(myStoreData.slug_url);
+    toast('Nome de usuário alterado! O endereço anterior ficará reservado por 14 dias.', 'ok');
+  } catch (err) {
+    console.error('Erro ao alterar nome de usuário da loja:', err);
+    const message = String(err?.message || '');
+    if (message.includes('STORE_SLUG_COOLDOWN')) {
+      setStoreSlugFeedback('A alteração está bloqueada. Aguarde o prazo de 14 dias.', 'warning');
+      toast('Você só poderá alterar o nome de usuário após completar o prazo de 14 dias.', 'err');
+    } else if (message.includes('STORE_SLUG_UNAVAILABLE') || err?.code === '23505') {
+      setStoreSlugFeedback('Esse nome acabou de ser reservado ou já está em uso. Escolha outro.', 'error');
+      toast('Esse nome de usuário não está mais disponível.', 'err');
+    } else if (message.includes('STORE_SLUG_INVALID') || message.includes('STORE_SLUG_RESERVED')) {
+      setStoreSlugFeedback('Esse nome de usuário não é permitido.', 'error');
+      toast('Escolha um nome de usuário válido.', 'err');
+    } else {
+      toast(isNetworkError(err) ? 'Sem conexão. O nome de usuário não foi alterado.' : 'Não foi possível alterar o nome de usuário. Tente novamente.', 'err');
+    }
+    await checkStoreSlugAvailability(slug);
+  } finally {
+    storeSlugSaving = false;
+    input.readOnly = inputWasReadOnly;
+    updateStoreSlugSaveButton();
+  }
+}
 
 function renderStoreState(status, slug, data) {
   data = data || {};
@@ -2804,6 +2991,10 @@ function renderStoreState(status, slug, data) {
   setVal('cfgStoreDesc', data.descricao);
   setVal('cfgStoreEmail', data.email);
   setVal('cfgStorePhone', data.telefone);
+  if ($('cfgStoreSlug') && !storeSlugDirty && document.activeElement !== $('cfgStoreSlug')) {
+    setVal('cfgStoreSlug', data.slug_url || '');
+    setText('cfgStoreSlugPreview', data.slug_url || 'sua-loja');
+  }
   setVal('store-cnpj-cpf', data.documento);
   setVal('store-legal-name', data.nome_razao);
   setVal('store-trade-name', data.nome_fantasia);
@@ -2835,6 +3026,9 @@ function setConfigReadOnly(ro) {
   });
   const save = $('btn-save-config');
   if (save) save.disabled = ro;
+  const slugSave = $('btn-save-store-slug');
+  if (slugSave && ro) slugSave.disabled = true;
+  else if (slugSave) updateStoreSlugSaveButton();
 }
 
 async function fetchInitialStoreStatus() {
@@ -2851,6 +3045,7 @@ async function fetchInitialStoreStatus() {
     myStoreData = data;
     renderStoreState(data.status, data.slug_url, data);
     loadStoreImages();
+    loadStoreSlugEditor(data.slug_url).catch(err => console.warn('Não foi possível carregar o estado do nome de usuário:', err));
     return data;
   } catch (err) {
     console.error('Erro inesperado ao carregar loja:', err);
