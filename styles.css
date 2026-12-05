@@ -876,3 +876,151 @@
     margin-bottom: 20px;
   }
 }
+
+
+/* HOME — GRADIENTE INSPIRADO NO MINIMAX */
+/* A camada de cor fica no fundo do body para atravessar topbar, header e hero. */
+body.home-page {
+  background-color: var(--surface3);
+  background-image: linear-gradient(
+    180deg,
+    #7138f5 0%,
+    #8652f8 27%,
+    #a77af8 55%,
+    #d1b9ff 76%,
+    rgba(255, 255, 255, 0) 100%
+  );
+  background-repeat: no-repeat;
+  background-position: top center;
+  background-size: 100% 980px;
+}
+
+/* Mantém o gradiente visível por trás da barra superior e do menu. */
+.home-page .topbar {
+  background: rgba(79, 35, 191, 0.32);
+  color: #fff;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+}
+
+.home-page header {
+  background: rgba(255, 255, 255, 0.52);
+  border-bottom-color: rgba(255, 255, 255, 0.42);
+  box-shadow: 0 12px 45px rgba(58, 30, 130, 0.08),
+              inset 0 1px rgba(255, 255, 255, 0.42);
+  -webkit-backdrop-filter: blur(20px) saturate(155%);
+  backdrop-filter: blur(20px) saturate(155%);
+}
+
+.home-page .nav-main a {
+  color: #39295f;
+}
+
+.home-page .nav-main a:hover {
+  color: #21143f;
+  border-color: rgba(255, 255, 255, 0.7);
+}
+
+.home-page .nav-main a.active {
+  color: #5b32c7;
+  background: rgba(255, 255, 255, 0.72);
+  border-color: rgba(255, 255, 255, 0.76);
+}
+
+/* O banner deixa o fundo do body aparecer, em vez de cobri-lo com branco. */
+.home-page .hero {
+  background: transparent;
+}
+
+.home-page .hero h1 {
+  color: #fff;
+  text-shadow: 0 3px 28px rgba(53, 25, 125, 0.18);
+}
+
+.home-page .hero h1 em {
+  color: rgba(255, 255, 255, 0.92);
+}
+
+.home-page .hero p {
+  color: rgba(255, 255, 255, 0.9);
+  text-shadow: 0 1px 14px rgba(53, 25, 125, 0.12);
+}
+
+/* Elementos decorativos em tons violetas, sem competir com o gradiente. */
+.home-page .sb-grid-bg {
+  opacity: 0.18;
+  background-image: radial-gradient(circle, rgba(255, 255, 255, 0.34) 1px, transparent 1px);
+}
+
+.home-page .sb-orb1 {
+  background: radial-gradient(circle, rgba(207, 181, 255, 0.32), transparent 70%);
+}
+
+.home-page .sb-orb2 {
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.2), transparent 70%);
+}
+
+.home-page .sb-glow-line {
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.56), transparent);
+}
+
+/* A faixa de confiança continua visualmente conectada ao banner. */
+.home-page .trust {
+  background: transparent;
+  border-top-color: rgba(255, 255, 255, 0.22);
+  border-bottom-color: var(--border2);
+}
+
+/* Variante escura: conserva o roxo no topo e usa vidro escuro no cabeçalho. */
+html[data-theme="dark"] body.home-page {
+  background-image: linear-gradient(
+    180deg,
+    #4d25ad 0%,
+    #6337c4 28%,
+    #7652c7 55%,
+    #9476c8 76%,
+    rgba(11, 11, 11, 0) 100%
+  );
+}
+
+html[data-theme="dark"] .home-page header {
+  background: rgba(18, 13, 36, 0.52);
+  border-bottom-color: rgba(255, 255, 255, 0.14);
+  box-shadow: 0 12px 45px rgba(0, 0, 0, 0.12),
+              inset 0 1px rgba(255, 255, 255, 0.08);
+}
+
+html[data-theme="dark"] .home-page .nav-main a {
+  color: rgba(255, 255, 255, 0.88);
+}
+
+html[data-theme="dark"] .home-page .nav-main a.active {
+  color: #fff;
+  background: rgba(255, 255, 255, 0.14);
+  border-color: rgba(255, 255, 255, 0.24);
+}
+
+@media (max-width: 768px) {
+  body.home-page {
+    background-size: 100% 1120px;
+  }
+
+  .home-page .hero h1 {
+    text-shadow: 0 3px 22px rgba(53, 25, 125, 0.2);
+  }
+
+  .home-page .trust {
+    border-top-color: rgba(255, 255, 255, 0.28);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .home-page .sb-grid-bg,
+  .home-page .sb-orb1,
+  .home-page .sb-orb2,
+  .home-page .sb-p {
+    animation: none !important;
+  }
+}
