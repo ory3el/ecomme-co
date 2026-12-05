@@ -37,12 +37,8 @@
 </script>
 
 <script>
-  // Na página inicial, mantém o header transparente até a rolagem atingir 100px.
   (() => {
-    const updateHomeHeader = () => {
-      document.documentElement.classList.toggle('home-header-at-top', window.scrollY < 100);
-    };
-
+    const updateHomeHeader = () => {document.documentElement.classList.toggle('home-header-at-top', window.scrollY < 250);};
     updateHomeHeader();
     window.addEventListener('scroll', updateHomeHeader, { passive: true });
   })();
