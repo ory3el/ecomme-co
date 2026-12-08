@@ -3098,6 +3098,7 @@ async function loadStoreImages() {
 }
 function renderStoreImages() {
   renderStoreImages1();
+  renderStoreBannerPreview();
   const box = $('cfgLogoPreview');
   if (!box) return;
   const name = (myStoreData && myStoreData.nome_loja) || '';
@@ -3125,6 +3126,26 @@ function renderStoreImages1() {
   } else {
     sbImage.textContent = (name1.match(/\p{L}/gu) || []).slice(0, 2).join('').toUpperCase() || '🏪';
   }
+}
+
+function renderStoreBannerPreview() {
+  const preview = $('cfgBannerPreview');
+  if (!preview) return;
+
+  preview.replaceChildren();
+  if (STORE_IMAGES.capa) {
+    const image = document.createElement('img');
+    image.src = STORE_IMAGES.capa;
+    image.alt = 'Banner atual da loja';
+    image.loading = 'lazy';
+    image.decoding = 'async';
+    preview.appendChild(image);
+    return;
+  }
+
+  const label = document.createElement('span');
+  label.textContent = 'Seu banner aparecerá aqui na página pública da loja';
+  preview.appendChild(label);
 }
 
 function subscribeToStoreStatus() {
@@ -3549,6 +3570,255 @@ async function uploadStoreLogo(file) {
         : 'Não foi possível atualizar o logotipo.',
       'err'
     );
+  }
+}
+
+/* ── CROPPER E UPLOAD DO BANNER DA LOJA ── */
+let bannerCropperInstance = null;
+let bannerCropSelectionId = 0;
+let bannerCropProcessing = false;
+const STORE_BANNER_MAX_SIZE = 5 * 1024 * 1024;
+const STORE_BANNER_ASPECT_RATIO = 16 / 3;
+
+function onCfgBannerSelected(input) {
+  const file = input.files && input.files[0];
+  input.value = '';
+
+  if (!file) return;
+  if (!storeCan('config')) return denyAction('config');
+
+  if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type)) {
+    toast('Formato não suportado. Use PNG, JPG ou WEBP.', 'err');
+    return;
+  }
+
+  if (file.size > STORE_BANNER_MAX_SIZE) {
+    toast('O banner deve ter no máximo 5 MB.', 'err');
+    return;
+  }
+
+  if (typeof Cropper === 'undefined') {
+    toast('Não foi possível carregar o recortador de imagens.', 'err');
+    return;
+  }
+
+  const image = $('bannerImageToCrop');
+  const modal = $('bannerCropModal');
+  if (!image || !modal) {
+    toast('Não foi possível abrir o recorte do banner.', 'err');
+    return;
+  }
+
+  const selectionId = ++bannerCropSelectionId;
+  const reader = new FileReader();
+
+  reader.onerror = () => {
+    if (selectionId !== bannerCropSelectionId) return;
+    toast('Não foi possível ler a imagem selecionada.', 'err');
+  };
+
+  reader.onload = () => {
+    if (selectionId !== bannerCropSelectionId) return;
+
+    image.onload = () => {
+      if (selectionId !== bannerCropSelectionId) return;
+
+      if (bannerCropperInstance) {
+        bannerCropperInstance.destroy();
+        bannerCropperInstance = null;
+      }
+
+      modal.classList.add('active');
+      requestAnimationFrame(() => {
+        if (selectionId !== bannerCropSelectionId) return;
+
+        bannerCropperInstance = new Cropper(image, {
+          aspectRatio: STORE_BANNER_ASPECT_RATIO,
+          viewMode: 1,
+          dragMode: 'move',
+          autoCropArea: 0.98,
+          responsive: true,
+          background: false,
+          checkOrientation: true,
+          zoomOnWheel: true,
+          movable: true,
+          zoomable: true,
+          rotatable: false,
+          scalable: false,
+          cropBoxMovable: false,
+          cropBoxResizable: false
+        });
+      });
+    };
+
+    image.onerror = () => {
+      if (selectionId !== bannerCropSelectionId) return;
+      toast('Não foi possível carregar essa imagem.', 'err');
+    };
+
+    image.src = reader.result;
+  };
+
+  reader.readAsDataURL(file);
+}
+
+function closeBannerCropModal() {
+  bannerCropSelectionId++;
+  bannerCropProcessing = false;
+
+  const modal = $('bannerCropModal');
+  const image = $('bannerImageToCrop');
+  const button = $('btnApplyBannerCrop');
+
+  if (bannerCropperInstance) {
+    bannerCropperInstance.destroy();
+    bannerCropperInstance = null;
+  }
+
+  if (modal) modal.classList.remove('active');
+  if (image) {
+    image.onload = null;
+    image.onerror = null;
+    image.removeAttribute('src');
+  }
+  if (button) button.disabled = false;
+}
+
+function applyBannerCrop() {
+  if (!bannerCropperInstance || bannerCropProcessing) return;
+
+  const selectionId = bannerCropSelectionId;
+  const button = $('btnApplyBannerCrop');
+  const canvas = bannerCropperInstance.getCroppedCanvas({
+    width: 1920,
+    height: 360,
+    fillColor: '#0F172A',
+    imageSmoothingEnabled: true,
+    imageSmoothingQuality: 'high'
+  });
+
+  if (!canvas) {
+    toast('Não foi possível processar o recorte do banner.', 'err');
+    return;
+  }
+
+  bannerCropProcessing = true;
+  if (button) button.disabled = true;
+
+  canvas.toBlob(async blob => {
+    if (selectionId !== bannerCropSelectionId) return;
+
+    if (!blob) {
+      bannerCropProcessing = false;
+      if (button) button.disabled = false;
+      toast('Não foi possível gerar o banner recortado.', 'err');
+      return;
+    }
+
+    const outputType = blob.type || 'image/webp';
+    const extension = IMG_EXT[outputType] || 'webp';
+    const croppedFile = new File([blob], `banner-${Date.now()}.${extension}`, {
+      type: outputType,
+      lastModified: Date.now()
+    });
+
+    if (croppedFile.size > STORE_BANNER_MAX_SIZE) {
+      bannerCropProcessing = false;
+      if (button) button.disabled = false;
+      toast('O banner recortado ficou acima de 5 MB. Ajuste a imagem e tente novamente.', 'err');
+      return;
+    }
+
+    closeBannerCropModal();
+    await uploadStoreBanner(croppedFile);
+  }, 'image/webp', 0.90);
+}
+
+async function uploadStoreBanner(file) {
+  if (!storeCan('config')) return denyAction('config');
+
+  if (!userId || !myStoreId) {
+    toast('Não foi possível identificar sua loja. Atualize a página e tente novamente.', 'err');
+    return;
+  }
+
+  if (!IMG_EXT[file.type] || file.size > STORE_BANNER_MAX_SIZE) {
+    toast('O arquivo final do banner não é válido ou excede 5 MB.', 'err');
+    return;
+  }
+
+  const oldUrl = STORE_IMAGES.capa;
+  const path = `${userId}/banner-${Date.now()}.${IMG_EXT[file.type]}`;
+  let uploaded = false;
+
+  try {
+    const button = $('btn-cfg-banner');
+    if (button) {
+      button.disabled = true;
+      button.dataset.originalText = button.innerHTML;
+      button.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Enviando...';
+    }
+    toast('Enviando banner...', 'info');
+
+    const { error: uploadError } = await supabaseClient.storage
+      .from(STORE_ASSETS_BUCKET)
+      .upload(path, file, {
+        contentType: file.type,
+        cacheControl: '3600',
+        upsert: false
+      });
+    if (uploadError) throw uploadError;
+    uploaded = true;
+
+    const url = supabaseClient.storage
+      .from(STORE_ASSETS_BUCKET)
+      .getPublicUrl(path).data.publicUrl;
+
+    const { data, error } = await supabaseClient
+      .from('lojas')
+      .update({ capa_url: url })
+      .eq('id', myStoreId)
+      .select('id, capa_url');
+
+    if (error || !Array.isArray(data) || data.length !== 1 || data[0].capa_url !== url) {
+      await supabaseClient.storage.from(STORE_ASSETS_BUCKET).remove([path]);
+      uploaded = false;
+      throw error || new Error('O banco não confirmou a atualização do banner.');
+    }
+
+    STORE_IMAGES.capa = url;
+    myStoreData = { ...(myStoreData || {}), capa_url: url };
+    renderStoreBannerPreview();
+
+    // Remove o banner anterior apenas quando ele pertence ao mesmo bucket.
+    const marker = `/storage/v1/object/public/${STORE_ASSETS_BUCKET}/`;
+    if (oldUrl && oldUrl.includes(marker)) {
+      const oldPath = decodeURIComponent(oldUrl.split(marker)[1].split('?')[0]);
+      const { error: removeError } = await supabaseClient.storage
+        .from(STORE_ASSETS_BUCKET)
+        .remove([oldPath]);
+      if (removeError) console.warn('Banner atualizado, mas o arquivo anterior não foi removido:', removeError);
+    }
+
+    toast('Banner da loja atualizado!', 'ok');
+  } catch (err) {
+    console.error('Erro ao atualizar banner da loja:', err);
+    if (uploaded) {
+      await supabaseClient.storage.from(STORE_ASSETS_BUCKET).remove([path]).catch(() => {});
+    }
+    toast(
+      /bucket|capa_url|storage/i.test(String(err && err.message || ''))
+        ? 'Não foi possível acessar o armazenamento ou atualizar a capa da loja. Verifique o bucket store-assets e as permissões.'
+        : (isNetworkError(err) ? 'Sem conexão. O banner não foi alterado.' : (err.message || 'Não foi possível atualizar o banner da loja.')),
+      'err'
+    );
+  } finally {
+    const button = $('btn-cfg-banner');
+    if (button) {
+      button.disabled = storePhase(myStoreData && myStoreData.status) === 'suspended';
+      button.innerHTML = button.dataset.originalText || '<i class="fa-solid fa-image"></i> Alterar banner';
+      delete button.dataset.originalText;
+    }
   }
 }
 
