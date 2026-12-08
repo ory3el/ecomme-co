@@ -242,6 +242,7 @@ function categoryText(p) {
 /* ── LOJA RESPONSÁVEL PELO PRODUTO ─────────────────────────── */
 const PRODUCT_STORE_SOURCES = ['lojas_public', 'lojas'];
 const PRODUCT_STORE_COLUMN_SETS = [
+  'id, nome_loja, slug_url, logo_url, status, verified',
   'id, nome_loja, slug_url, logo_url, status',
   'id, nome_loja, slug_url, logo_url',
   'id, nome_loja, slug_url'
@@ -253,6 +254,17 @@ function isProductStoreMissingColumn(error) {
 
 function isProductStoreMissingRelation(error) {
   return !!error && (['42P01', 'PGRST205'].includes(error.code) || /relation .* does not exist|could not find the table/i.test(error.message || ''));
+}
+
+async function fetchProductStoreVerified(storeId) {
+  for (const source of PRODUCT_STORE_SOURCES) {
+    const { data, error } = await supabaseClient.from(source).select('verified').eq('id', storeId).limit(1);
+    if (!error) return data?.[0]?.verified === true;
+    if (isProductStoreMissingColumn(error) || isProductStoreMissingRelation(error)) continue;
+    console.warn(`Não foi possível consultar a verificação da loja em ${source}:`, error);
+    return false;
+  }
+  return false;
 }
 
 function safeProductStoreImage(value) {
@@ -273,7 +285,21 @@ function renderProductStore(store) {
 
   link.href = `/store/@${encodeURIComponent(slug)}`;
   link.setAttribute('aria-label', `Visitar a loja ${name}`);
-  nameElement.textContent = name;
+  nameElement.replaceChildren();
+  const nameText = document.createElement('span');
+  nameText.className = 'product-store-name-text';
+  nameText.textContent = name;
+  nameElement.appendChild(nameText);
+  if (store.verified === true) {
+    const badge = document.createElement('img');
+    badge.className = 'ecomme-store-verified';
+    badge.src = '/images/icons/store-verified.svg';
+    badge.alt = 'Loja verificada';
+    badge.title = 'Loja verificada pela Ecomme';
+    badge.width = 16;
+    badge.height = 16;
+    nameElement.appendChild(badge);
+  }
   logoElement.replaceChildren();
 
   const showInitial = () => {
@@ -322,6 +348,8 @@ async function loadProductStoreDetails(product) {
     }
     if (store) break;
   }
+
+  if (store && typeof store.verified !== 'boolean') store.verified = await fetchProductStoreVerified(product.loja_id);
 
   // Lojas antigas podem manter o logo em Base64 em vez de logo_url.
   if (store && !safeProductStoreImage(store.logo_url)) {
@@ -5030,6 +5058,7 @@ async function loadProductCompareStores(selectedProducts) {
 
   const sources = ['lojas_public', 'lojas'];
   const columnSets = [
+    'id, nome_loja, slug_url, logo_url, status, verified, prazo_envio, formas_envio, frete_gratis_ativo, frete_valor_minimo',
     'id, nome_loja, slug_url, logo_url, status, prazo_envio, formas_envio, frete_gratis_ativo, frete_valor_minimo',
     'id, nome_loja, slug_url, status, prazo_envio, formas_envio, frete_gratis_ativo, frete_valor_minimo',
     'id, nome_loja, slug_url, status'
@@ -5049,6 +5078,23 @@ async function loadProductCompareStores(selectedProducts) {
       break;
     }
     if (stores.size >= ids.length) break;
+  }
+
+  const storesWithoutVerified = [...stores.values()].filter(store => typeof store.verified !== 'boolean').map(store => String(store.id));
+  if (storesWithoutVerified.length) {
+    for (const source of sources) {
+      const { data, error } = await supabaseClient.from(source).select('id, verified').in('id', storesWithoutVerified);
+      if (!error) {
+        (data || []).forEach(store => {
+          const existing = stores.get(String(store.id));
+          if (existing) existing.verified = store.verified === true;
+        });
+        break;
+      }
+      if (isProductStoreMissingColumn(error) || isProductStoreMissingRelation(error)) continue;
+      console.warn(`Não foi possível carregar a verificação das lojas em ${source}:`, error);
+      break;
+    }
   }
 
   const storesWithoutLogo = [...stores.values()].filter(store => !safeProductStoreImage(store.logo_url)).map(store => String(store.id));
@@ -5139,7 +5185,8 @@ function renderProductCompareTable() {
     const active = slug && /^[a-z0-9]+(?:-[a-z0-9]+)*$/i.test(slug) && (!status || ['ativa', 'active'].includes(status));
     const logo = safeProductStoreImage(store.logo_url) || safeProductStoreImage(store.logo_base64);
     const logoHtml = logo ? `<img src="${safeHtml(logo)}" alt="" loading="lazy">` : `<span>${safeHtml((store.nome_loja || 'L').charAt(0).toLocaleUpperCase('pt-BR'))}</span>`;
-    const contentHtml = `<span class="ecompare-seller-logo">${logoHtml}</span><strong>${name}</strong>`;
+    const verifiedHtml = store.verified === true ? '<img class="ecompare-seller-verified" src="/images/icons/store-verified.svg" alt="Loja verificada" title="Loja verificada pela Ecomme" width="14" height="14">' : '';
+    const contentHtml = `<span class="ecompare-seller-logo">${logoHtml}</span><strong>${name}${verifiedHtml}</strong>`;
     return active ? `<a class="ecompare-seller-link" href="/store/@${encodeURIComponent(slug)}">${contentHtml}<i class="fa-solid fa-arrow-up-right-from-square" aria-hidden="true"></i></a>` : `<span class="ecompare-seller-link is-static">${contentHtml}</span>`;
   });
   const specificationRows = specKeys.length
