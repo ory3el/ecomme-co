@@ -2753,7 +2753,7 @@ function toast2(msg, type = 'info') { showToast(msg, type); }
 // Atalho do menu da conta (a lista de desejos fica na vitrine)
 function openFav() { closeAcc(); buttonLink('/'); }
 // ══ LOJA: leitura, estado em tempo real e configurações ═════
-const STORE_COLUMNS = 'id, status, slug_url, nome_loja, slogan, descricao, email, telefone, nome_razao, nome_fantasia, inscricao_estadual, documento, regime_tributario, complemento, endereco, numero, cidade, estado, cep, tipo_pessoa, prazo_envio, formas_envio, frete_gratis_ativo, frete_valor_minimo, politica_devolucao, cor_destaque';
+const STORE_COLUMNS = 'id, status, slug_url, nome_loja, verified, slogan, descricao, email, telefone, nome_razao, nome_fantasia, inscricao_estadual, documento, regime_tributario, complemento, endereco, numero, cidade, estado, cep, tipo_pessoa, prazo_envio, formas_envio, frete_gratis_ativo, frete_valor_minimo, politica_devolucao, cor_destaque';
 const STORE_ASSETS_BUCKET = 'store-assets';
 let STORE_IMAGES = { logo: null, capa: null };
 let storeSlugCheckTimer = null;
@@ -2765,6 +2765,37 @@ const STORE_RESERVED_SLUGS = ['loja','admin','ecomme','shop','store','techprime'
 const STORE_SLUG_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
 const setVal = (id, v) => { const el = $(id); if (el) el.value = v ?? ''; };
+
+function setStoreNameWithVerified(target, name, verified) {
+  const el = typeof target === 'string' ? $(target) : target;
+  if (!el) return;
+  el.replaceChildren();
+  const label = document.createElement('span');
+  label.className = 'store-name-label';
+  label.textContent = String(name || 'Minha loja');
+  el.appendChild(label);
+  if (verified !== true) return;
+  const badge = document.createElement('img');
+  badge.className = 'ecomme-store-verified';
+  badge.src = '/images/icons/store-verified.svg';
+  badge.alt = 'Loja verificada';
+  badge.title = 'Loja verificada pela Ecomme';
+  badge.width = 16;
+  badge.height = 16;
+  el.appendChild(badge);
+}
+
+async function loadStoreVerifiedValue(storeId, fallbackValue) {
+  if (!storeId || typeof supabaseClient === 'undefined') return fallbackValue === true;
+  try {
+    const { data, error } = await supabaseClient.from('lojas').select('verified').eq('id', storeId).maybeSingle();
+    if (error) throw error;
+    return data?.verified === true;
+  } catch (error) {
+    console.warn('Não foi possível consultar a verificação da loja:', error);
+    return fallbackValue === true;
+  }
+}
 const cleanText = (s, max) => String(s ?? '').replace(/[\u0000-\u001F\u007F]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max || 500);
 
 function formatDocument(d, tipo) {
@@ -2974,16 +3005,16 @@ function renderStoreState(status, slug, data) {
 
   const headerStore = $('header-store');
   if (phase === 'active') {
-    if (headerStore) { headerStore.textContent = storeLabel; headerStore.style.display = 'flex'; }
-    setText('sb-store', storeLabel);
+    if (headerStore) { setStoreNameWithVerified(headerStore, storeLabel, data.verified === true); headerStore.style.display = 'flex'; }
+    setStoreNameWithVerified('sb-store', storeLabel, data.verified === true);
     setText('sb-storename', `@${safeSlug}`);
   } else {
     if (headerStore) headerStore.style.display = 'none';
     setText('sb-store', phase === 'suspended' ? 'Loja suspensa' : 'Loja em Análise..');
     setText('sb-storename', phase === 'suspended' ? 'Fale com o suporte.' : 'Aguarde um momento.');
   }
-  setText('storeName', storeLabel);
-  setText('storeNameBy', storeLabel);
+  setStoreNameWithVerified('storeName', storeLabel, data.verified === true);
+  setStoreNameWithVerified('storeNameBy', storeLabel, data.verified === true);
 
   // Configurações: preenchidas em QUALQUER estado (antes só quando ativa)
   setVal('cfgStoreName', data.nome_loja);
@@ -3042,6 +3073,7 @@ async function fetchInitialStoreStatus() {
     }
     if (!data) return null;
     myStoreId = data.id;
+    data.verified = await loadStoreVerifiedValue(data.id, data.verified);
     myStoreData = data;
     renderStoreState(data.status, data.slug_url, data);
     loadStoreImages();
@@ -3226,6 +3258,7 @@ async function saveConfig(ev) {
     const refreshedStore = Array.isArray(refreshedResult) ? refreshedResult[0] : refreshedResult;
     if (refreshError) throw refreshError;
     if (!refreshedStore || refreshedStore.id !== myStoreId) throw new Error('Não foi possível confirmar os dados atualizados da loja.');
+    refreshedStore.verified = await loadStoreVerifiedValue(myStoreId, typeof refreshedStore.verified === 'boolean' ? refreshedStore.verified : myStoreData?.verified);
 
     let payoutFailed = false;
     if (v.pay.touched) {
