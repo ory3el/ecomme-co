@@ -8,7 +8,7 @@
   <link rel="prefetch" href="/">
   <link rel="prefetch" href="/sellers/">
 
-  <link rel="stylesheet" href="styles.css?v=20261208-store-verified">
+  <link rel="stylesheet" href="styles.css?v=20261208-store-banner">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/animate.css/4.1.1/animate.min.css">
   <link rel="icon" id="favicon" type="image/png" sizes="144x144" href="/images/favicon-light.png">
@@ -711,6 +711,24 @@
                     <p class="fs11 muted mt4">PNG, JPG ou WEBP · até 2 MB</p>
                   </div>
                 </div>
+                <div class="card card-pad mb16 store-banner-card">
+                  <div class="card-title mb16">Banner da loja</div>
+                  <div class="store-banner-preview" id="cfgBannerPreview" role="img" aria-label="Prévia do banner público da loja">
+                    <span>Seu banner aparecerá aqui na página pública da loja</span>
+                  </div>
+                  <div class="store-banner-controls">
+                    <div class="store-banner-copy">
+                      <h4 class="fs13 fw6">Imagem de capa</h4>
+                      <p class="fs11 muted mt4">PNG, JPG ou WEBP · até 5 MB · recorte panorâmico 16:3</p>
+                    </div>
+                    <div class="store-banner-actions">
+                      <input type="file" id="cfgBannerInput" accept="image/png,image/jpeg,image/webp" hidden onchange="onCfgBannerSelected(this)">
+                      <button type="button" class="btn btn-p store-banner-change" id="btn-cfg-banner" onclick="$('cfgBannerInput').click()">
+                        <i class="fa-solid fa-image"></i> Alterar banner
+                      </button>
+                    </div>
+                  </div>
+                </div>
                 <div class="card card-pad mb16">
                   <div class="card-title mb16">Informações da loja</div>
                   <div class="form-col">
@@ -1040,6 +1058,25 @@
   </div>
 </div>
 
+<div id="bannerCropModal" class="crop-modal">
+  <div class="crop-modal-content banner-crop-modal-content">
+    <div class="crop-hd">
+      <h3>Ajustar banner da loja</h3>
+      <button type="button" class="cart-cls" onclick="closeBannerCropModal()" aria-label="Fechar recorte">
+        <svg viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+    <p class="fs11 muted mb8">Enquadre a imagem no formato panorâmico do banner da loja. A imagem final terá proporção 16:3 (1920 × 360 px).</p>
+    <div class="img-container banner-crop-container">
+      <img id="bannerImageToCrop" src="" alt="Banner da loja para recortar">
+    </div>
+    <div class="av-btns banner-crop-actions">
+      <button type="button" class="btn-xs gray" onclick="closeBannerCropModal()">Cancelar</button>
+      <button type="button" class="btn-xs blue" id="btnApplyBannerCrop" onclick="applyBannerCrop()"><i class="fa-solid fa-check"></i> Aplicar banner</button>
+    </div>
+  </div>
+</div>
+
 <div id="imageActionModal" class="m-alert-container">
   <div class="m-alert-content">
     <div class="m-alert-icon"><i class="fa-solid fa-image"></i></div>
@@ -1100,7 +1137,7 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="/files/scripts/auth-session-check.js"></script>
 <script src="/files/scripts/console-warning.js"></script>
-<script src="script.js"></script>
+<script src="script.js?v=20261208-store-banner"></script>
 <script src="ui.js"></script>
 </body>
 </html>
