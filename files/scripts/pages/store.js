@@ -6,6 +6,7 @@ const fmt = p => 'R$ ' + Number(p || 0).toFixed(2).replace('.', ',');
 /* ─── CONFIG ─────────────────────────────────────────────────────── */
 const STORE_SOURCES = ['lojas_public', 'lojas'];
 const STORE_COLUMN_SETS = [
+  'id, nome_loja, slug_url, slogan, descricao, categoria, cor_destaque, prazo_envio, formas_envio, frete_gratis_ativo, frete_valor_minimo, politica_devolucao, cidade, estado, criado_em, status, logo_url, capa_url, verified',
   'id, nome_loja, slug_url, slogan, descricao, categoria, cor_destaque, prazo_envio, formas_envio, frete_gratis_ativo, frete_valor_minimo, politica_devolucao, cidade, estado, criado_em, status, logo_url, capa_url',
   'id, nome_loja, slug_url, slogan, descricao, categoria, cor_destaque, prazo_envio, formas_envio, frete_gratis_ativo, frete_valor_minimo, politica_devolucao, cidade, estado, criado_em, status',
   'id, nome_loja, slug_url, slogan, descricao, categoria, cor_destaque, prazo_envio, formas_envio, frete_gratis_ativo, frete_valor_minimo, politica_devolucao, status'
@@ -180,6 +181,17 @@ const isMissingRelation = e => !!e && (['42P01', 'PGRST205'].includes(e.code) ||
 const isMissingColumn = e => !!e && (e.code === '42703' || /column .* does not exist|could not find the .* column/i.test(e.message || ''));
 const isMissingStorePaginationRpc = e => !!e && (['PGRST202', '42883'].includes(e.code) || /could not find the function|function .* does not exist|schema cache.*ecomme_store_products_page/i.test(e.message || ''));
 
+async function fetchStoreVerifiedValue(storeId) {
+  for (const source of STORE_SOURCES) {
+    const { data, error } = await supabaseClient.from(source).select('verified').eq('id', storeId).limit(1);
+    if (!error) return data?.[0]?.verified === true;
+    if (isMissingColumn(error) || isMissingRelation(error)) continue;
+    console.warn(`Não foi possível consultar a verificação da loja em ${source}:`, error);
+    return false;
+  }
+  return false;
+}
+
 async function fetchStore(slug) {
   let lastError = null;
   for (const source of STORE_SOURCES) {
@@ -326,6 +338,21 @@ async function hydrateSavedShellProducts() {
 }
 
 /* ─── RENDER: PERFIL ─────────────────────────────────────────────── */
+function renderStoreVerifiedName(element, name, verified) {
+  if (!element) return;
+  element.replaceChildren(document.createTextNode(String(name || 'Loja')));
+  if (verified !== true) return;
+  const badge = document.createElement('img');
+  badge.className = 'ecomme-store-verified';
+  badge.src = '/images/icons/store-verified.svg';
+  badge.alt = 'Loja verificada';
+  badge.title = 'Loja verificada pela Ecomme';
+  badge.width = 18;
+  badge.height = 18;
+  badge.loading = 'eager';
+  element.appendChild(badge);
+}
+
 function renderStoreHeader(store, legacy) {
   const name = store.nome_loja || 'Loja';
   const accent = safeColor(store.cor_destaque);
@@ -345,8 +372,8 @@ function renderStoreHeader(store, legacy) {
     //document.documentElement.style.setProperty('--blue', accent);
   }
     
-  setText('#crumbStore', name);
-  setText('.pi-name', name);
+  renderStoreVerifiedName(document.querySelector('#crumbStore'), name, store.verified === true);
+  renderStoreVerifiedName(document.querySelector('.pi-name'), name, store.verified === true);
   const since = formatMemberSince(store.criado_em);
   setText('.pi-handle', `@${store.slug_url}${since ? ' · Membro desde ' + since : ''}`);
   setText('.pi-desc', (store.slogan ? store.slogan + ' — ' : '') + (store.descricao || ''));
@@ -638,6 +665,7 @@ async function bootStore() {
   setLoading(true);
   try {
     const store = await fetchStore(parsed.slug);
+    if (store && typeof store.verified !== 'boolean') store.verified = await fetchStoreVerifiedValue(store.id);
     if (!store || !isActiveStatus(store.status)) { await showStoreNotFound(); return; }
 
     const legacy = (!store.logo_url || !store.capa_url) ? await fetchLegacyImages(store.id) : {};
