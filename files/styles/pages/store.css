@@ -2145,3 +2145,7 @@ button {
     font-size: 12px;
     font-weight: 600
 }
+
+.pi-name { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.ecomme-store-verified { display: inline-block; width: 18px; height: 18px; flex: 0 0 18px; object-fit: contain; vertical-align: middle; }
+#crumbStore .ecomme-store-verified { width: 13px; height: 13px; flex-basis: 13px; margin-left: 4px; }
