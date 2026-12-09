@@ -29,6 +29,7 @@ let legacyStoreProductsCache = null;
 let storeSearchTimer = null;
 let storeProductsRequestId = 0;
 let storeProductsLoadingMore = false;
+let storeFollowState = { loaded: false, loading: false, load_error: false, is_following: false, is_owner: false, followers_count: 0 };
 
 /* ─── HELPERS ────────────────────────────────────────────────────── */
 const escapeHtml = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -216,6 +217,111 @@ async function fetchLegacyImages(storeId) {
     if (error || !data) return {};
     return { logo: data.logo_base64, capa: data.capa_base64 };
   } catch (e) { return {}; }
+}
+
+/* ─── SEGUIR LOJA ─────────────────────────────────────────────────── */
+function normalizeFollowRpcData(data) {
+  if (Array.isArray(data)) return data[0] || {};
+  return data && typeof data === 'object' ? data : {};
+}
+
+function renderStoreFollowButton({ loading = false } = {}) {
+  const button = $('btnStoreFollow');
+  if (!button) return;
+  const label = button.querySelector('.bf-label');
+  const following = storeFollowState.is_following === true;
+  const owner = storeFollowState.is_owner === true;
+  button.classList.toggle('loading', loading);
+  button.classList.toggle('following', following);
+  button.hidden = owner;
+  button.disabled = loading || owner;
+  button.setAttribute('aria-busy', String(loading));
+  button.setAttribute('aria-pressed', String(following));
+  const text = loading ? 'Carregando...' : (!storeFollowState.loaded ? 'Tentar novamente' : (following ? 'Seguindo' : 'Seguir'));
+  if (label) label.textContent = text;
+  const title = owner ? 'Esta é sua própria loja' : following ? 'Você segue esta loja. Clique para deixar de seguir.' : 'Seguir esta loja';
+  button.title = title;
+  button.setAttribute('aria-label', title);
+}
+
+async function loadStoreFollowState(storeId) {
+  const button = $('btnStoreFollow');
+  storeFollowState.loading = true;
+  renderStoreFollowButton({ loading: true });
+  try {
+    const { data, error } = await supabaseClient.rpc('ecomme_store_follow_state', { p_store_id: storeId });
+    if (error) throw error;
+    const state = normalizeFollowRpcData(data);
+    storeFollowState = {
+      loaded: true,
+      loading: false,
+      load_error: false,
+      is_following: state.is_following === true,
+      is_owner: state.is_owner === true,
+      followers_count: Math.max(0, Number(state.followers_count) || 0)
+    };
+    renderStoreFollowButton();
+  } catch (error) {
+    console.error('[Ecomme Store] Não foi possível carregar o estado de seguir loja:', error);
+    storeFollowState = { loaded: false, loading: false, load_error: true, is_following: false, is_owner: false, followers_count: 0 };
+    renderStoreFollowButton();
+    if (button) button.title = 'Não foi possível carregar. Clique para tentar novamente.';
+  }
+}
+
+function redirectToLoginForStoreFollow() {
+  const returnTo = window.location.pathname + window.location.search + window.location.hash;
+  window.location.href = '/login?redirect=' + encodeURIComponent(returnTo);
+}
+
+async function handleStoreFollow() {
+  const button = $('btnStoreFollow');
+  if (!button || !currentStore || storeFollowState.loading) return;
+
+  try {
+    const { data: authData, error: authError } = await supabaseClient.auth.getUser();
+    if (authError) throw authError;
+    if (!authData?.user) {
+      redirectToLoginForStoreFollow();
+      return;
+    }
+
+    if (!storeFollowState.loaded) {
+      await loadStoreFollowState(currentStore.id);
+      if (!storeFollowState.loaded) {
+        toastMsg('Não foi possível carregar os seguidores desta loja. Tente novamente.');
+        return;
+      }
+    }
+    if (storeFollowState.is_owner) {
+      toastMsg('Você não pode seguir sua própria loja.');
+      return;
+    }
+
+    const nextFollowing = !storeFollowState.is_following;
+    storeFollowState.loading = true;
+    renderStoreFollowButton({ loading: true });
+    const { data, error } = await supabaseClient.rpc('ecomme_set_store_follow', {
+      p_store_id: currentStore.id,
+      p_follow: nextFollowing
+    });
+    if (error) throw error;
+    const result = normalizeFollowRpcData(data);
+    if (result.success !== true || result.is_following !== nextFollowing) {
+      throw new Error('O banco não confirmou a alteração do acompanhamento.');
+    }
+
+    await loadStoreFollowState(currentStore.id);
+    if (!storeFollowState.loaded || storeFollowState.is_following !== nextFollowing) {
+      throw new Error('Não foi possível confirmar o novo estado de acompanhamento.');
+    }
+    toastMsg(nextFollowing ? 'Você está seguindo esta loja!' : 'Você deixou de seguir esta loja.');
+  } catch (error) {
+    console.error('[Ecomme Store] Erro ao seguir/deixar de seguir loja:', error);
+    storeFollowState.loading = false;
+    renderStoreFollowButton();
+    toastMsg(error?.message || 'Não foi possível atualizar o acompanhamento desta loja.');
+  }
 }
 
 /* ─── DADOS: PRODUTOS ────────────────────────────────────────────── */
@@ -675,6 +781,8 @@ async function bootStore() {
     storeTopRated = [];
     storeCategories = [];
     renderStoreHeader(store, legacy);
+    storeFollowState = { loaded: false, loading: false, load_error: false, is_following: false, is_owner: false, followers_count: 0 };
+    loadStoreFollowState(store.id);
     initProductGrid();
     await loadStoreProductsPage(store.id, { reset: true, initial: true });
     await hydrateSavedShellProducts();
@@ -688,5 +796,5 @@ async function bootStore() {
 window.addEventListener('DOMContentLoaded', bootStore);
 
 // Somente o que o HTML chama por atributo (onclick/oninput) fica no escopo global
-Object.assign(window, { switchTab, filterProds, handleShare, onHeaderSearch, retryLoadStore });
+Object.assign(window, { switchTab, filterProds, handleShare, onHeaderSearch, retryLoadStore, handleStoreFollow });
 })();
