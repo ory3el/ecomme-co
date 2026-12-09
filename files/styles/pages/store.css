@@ -2146,6 +2146,32 @@ button {
     font-weight: 600
 }
 
+
+/* Selo oficial de loja verificada Ecomme */
 .pi-name { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .ecomme-store-verified { display: inline-block; width: 18px; height: 18px; flex: 0 0 18px; object-fit: contain; vertical-align: middle; }
 #crumbStore .ecomme-store-verified { width: 13px; height: 13px; flex-basis: 13px; margin-left: 4px; }
+
+
+/* Acessibilidade e estados do botão de seguir loja */
+.btn-follow:focus-visible,
+.btn-share:focus-visible {
+    outline: 3px solid rgba(37,99,235,.32);
+    outline-offset: 3px;
+}
+.btn-follow:disabled {
+    cursor: wait;
+    opacity: .78;
+    transform: none;
+}
+.btn-follow .bf-label {
+    position: relative;
+    z-index: 1;
+}
+.btn-follow .bf-icon,
+.btn-follow .bf-check,
+.btn-follow .bf-icon-x,
+.btn-follow .bf-spinner {
+    position: relative;
+    z-index: 1;
+}
