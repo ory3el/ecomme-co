@@ -261,10 +261,14 @@ async function loadStoreFollowState(storeId) {
       followers_count: Math.max(0, Number(state.followers_count) || 0)
     };
     renderStoreFollowButton();
+    // A contagem é carregada em paralelo aos dados do perfil; atualiza as estatísticas
+    // quando o estado de seguir estiver pronto, sem depender da ordem das respostas.
+    if (currentStore && storeSummary) renderStats(currentStore, storeSummary);
   } catch (error) {
     console.error('[Ecomme Store] Não foi possível carregar o estado de seguir loja:', error);
     storeFollowState = { loaded: false, loading: false, load_error: true, is_following: false, is_owner: false, followers_count: 0 };
     renderStoreFollowButton();
+    if (currentStore && storeSummary) renderStats(currentStore, storeSummary);
     if (button) button.title = 'Não foi possível carregar. Clique para tentar novamente.';
   }
 }
@@ -519,7 +523,16 @@ function weightedRating(list) {
 
 function renderStats(store, summary) {
   const count = Number(summary?.product_count) || 0;
+  const followersCount = Math.max(0, Number(storeFollowState.followers_count) || 0);
   const stats = [{ val: count.toLocaleString('pt-BR'), lbl: 'Produtos', sub: count === 1 ? 'disponível' : 'disponíveis' }];
+  // Não exibe o indicador quando a loja ainda não tem seguidores.
+  if (followersCount > 0) {
+    stats.push({
+      val: followersCount.toLocaleString('pt-BR'),
+      lbl: 'Seguidores',
+      sub: followersCount === 1 ? 'acompanha esta loja' : 'acompanham esta loja'
+    });
+  }
   const average = Number(summary?.rating_avg) || 0;
   const totalReviews = Number(summary?.reviews_total) || 0;
   if (average > 0 && totalReviews > 0) stats.push({ val: average.toFixed(1).replace('.', ',') + '★', lbl: 'Avaliação média', sub: `${totalReviews.toLocaleString('pt-BR')} avaliações` });
