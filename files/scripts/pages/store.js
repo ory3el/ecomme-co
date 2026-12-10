@@ -241,7 +241,7 @@ function renderStoreFollowerStat() {
 
   const value = count.toLocaleString('pt-BR');
   const label = count === 1 ? 'Seguidor' : 'Seguidores';
-  const sub = count === 1 ? 'pessoa acompanha esta loja' : 'pessoas acompanham esta loja';
+  const sub = count === 1 ? 'acompanha esta loja' : 'acompanham esta loja';
   if (!item) {
     box.insertAdjacentHTML('beforeend', '<div class="pi-stat reveal in" id="storeFollowersStat" aria-label="Quantidade de seguidores"></div>');
     item = $('storeFollowersStat');
