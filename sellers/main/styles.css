@@ -2199,6 +2199,7 @@ html[data-theme="light"] .sec-n {
     position: absolute;
     left: 50%;
     bottom: calc(100% + 10px);
+    font-family: 'Poppins';
     transform: translate(-50%,4px);
     width: max-content;
     max-width: 240px;
