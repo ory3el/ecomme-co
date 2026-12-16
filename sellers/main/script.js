@@ -70,7 +70,7 @@ function goToLogin() {
 
 function goToStore() {
   const redirectSlug = String(myStoreData?.slug_url || '').toLowerCase();
-  window.location.href = '/store/' + redirectSlug;
+  window.location.href = '/store/@' + redirectSlug;
 }
 
 function buttonLink(url) {
