@@ -69,7 +69,8 @@ function goToLogin() {
 }
 
 function goToStore() {
-  window.location.href = '/store/' + encodeURIComponent(atualPage);
+  const redirectSlug = String(myStoreData?.slug_url || '').toLowerCase();
+  window.location.href = '/store/' + redirectSlug;
 }
 
 function buttonLink(url) {
