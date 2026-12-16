@@ -1718,7 +1718,7 @@ html[data-theme="light"] .stab.on {
 }
 
 .store-badge {
-    display: none;
+    display: none !important;
     align-items: center;
     gap: 8px;
     height: 34px;
