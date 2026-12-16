@@ -1693,7 +1693,7 @@ html[data-theme="light"] .stab.on {
     display: flex;
     align-items: center;
     gap: 8px;
-    margin-left: auto;
+    /*margin-left: auto;*/
     flex-shrink: 0
 }
 
@@ -1776,7 +1776,8 @@ html[data-theme="light"] .stab.on {
     position: relative;
     flex: 0 1 380px;
     min-width: 180px;
-    margin-left: 12px
+    margin-left: auto;
+    /*margin-left: 12px*/
 }
 
 .gsearch input {
