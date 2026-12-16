@@ -68,6 +68,10 @@ function goToLogin() {
   window.location.href = '/login?redirect=' + encodeURIComponent(atualPage);
 }
 
+function goToStore() {
+  window.location.href = '/store/' + encodeURIComponent(atualPage);
+}
+
 function buttonLink(url) {
   window.location.href = url;
 }
